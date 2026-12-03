@@ -1,0 +1,33 @@
+{
+  "name": "review-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sync business reviews from Google (and other providers) into your own database, serve them over a JSON API, and embed them anywhere.",
+  "license": "UNLICENSED",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./http": "./src/http.ts",
+    "./prisma": "./src/prisma.ts",
+    "./react": "./src/react/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./widget": "./src/widget/index.ts"
+  },
+  "scripts": {
+    "build:widget": "node scripts/build-widget.mjs"
+  },
+  "peerDependencies": {
+    "@prisma/client": ">=6",
+    "react": ">=18",
+    "zod": "^3.25.0"
+  },
+  "peerDependenciesMeta": {
+    "@prisma/client": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}

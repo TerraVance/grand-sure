@@ -9,7 +9,7 @@ import { Hero } from "@/features/hero/Hero";
 import { Process } from "@/features/process/Process";
 import { Products } from "@/features/products/Products";
 import { Stats } from "@/features/stats/Stats";
-import { Testimonials } from "@/features/testimonials/Testimonials";
+import { ReviewsSection } from "@/features/reviews/ReviewsSection";
 import { getContent } from "@/content";
 import { buildJsonLd } from "@/lib/seo";
 
@@ -35,7 +35,7 @@ export default function HomePage() {
         <Calculator content={content.calculator} />
         <Benefits section={content.benefitsSection} benefits={content.benefits} />
         <Gallery section={content.gallerySection} items={content.gallery} />
-        <Testimonials section={content.testimonialsSection} items={content.testimonials} />
+        <ReviewsSection section={content.testimonialsSection} />
         <Faq section={content.faqSection} items={content.faq} />
         <ClosingCta label={content.footer.quoteCta} href="/contact" />
         <Contact

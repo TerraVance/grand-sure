@@ -14,7 +14,6 @@ import {
   processSection,
   stats,
   statsSection,
-  testimonials,
   testimonialsSection,
 } from "@/content/site";
 import type { SiteContent } from "@/types/content";
@@ -38,7 +37,6 @@ export function getContent(): SiteContent {
     benefitsSection,
     gallery,
     gallerySection,
-    testimonials,
     testimonialsSection,
     faq,
     faqSection,

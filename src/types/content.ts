@@ -167,13 +167,6 @@ export interface GalleryItem {
   imageAlt: string;
 }
 
-export interface Testimonial {
-  id: string;
-  quote: string;
-  name: string;
-  detail: string;
-}
-
 export interface FaqItem {
   id: string;
   question: string;
@@ -198,7 +191,6 @@ export interface SiteContent {
   benefitsSection: SectionCopy;
   gallery: GalleryItem[];
   gallerySection: SectionCopy;
-  testimonials: Testimonial[];
   testimonialsSection: SectionCopy;
   faq: FaqItem[];
   faqSection: SectionCopy;

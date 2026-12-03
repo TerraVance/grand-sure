@@ -1,0 +1,42 @@
+// Copy these two models into your own schema.prisma, then run `prisma migrate dev`.
+// `review-hub/prisma` expects exactly these names (`prisma.externalReview`,
+// `prisma.externalReviewSyncState`).
+
+/// One review mirrored from an external provider (Google, ...) by the review-hub sync worker.
+model ExternalReview {
+  /// Which configured location (business/profile) this review belongs to.
+  locationId  String
+  /// The provider's stable review id, unique within a location.
+  id          String
+  provider    String
+  authorName  String
+  rating      Int
+  text        String
+  publishedAt DateTime?
+  /// The business owner's public reply, as reported by the provider.
+  replyText   String?
+  repliedAt   DateTime?
+  /// Local moderation: hidden reviews are kept but never served publicly.
+  isHidden    Boolean   @default(false)
+  /// Local moderation: pinned reviews are served first.
+  isPinned    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@id([locationId, id])
+  @@index([locationId, publishedAt])
+}
+
+/// Per-location sync bookkeeping for review-hub.
+model ExternalReviewSyncState {
+  locationId       String    @id
+  provider         String?
+  averageRating    Float?
+  totalReviewCount Int?
+  lastSyncedAt     DateTime?
+  lastAttemptAt    DateTime?
+  lastError        String?
+  /// Cooperative lock so only one sync runs at a time per location across serverless instances.
+  lockedUntil      DateTime?
+  updatedAt        DateTime  @updatedAt
+}

@@ -34,11 +34,25 @@ export function mailHref(email: string) {
   return `mailto:${email}`;
 }
 
-export function whatsAppHref(phoneOrLink: string, text: string) {
+/** wa.me/message/... click-to-chat links ignore ?text= and open a blank composer. */
+function isWhatsAppMessageShortLink(url: URL) {
+  return /(^|\.)wa\.me$/i.test(url.hostname) && /\/message\//i.test(url.pathname);
+}
+
+export function whatsAppHref(phoneOrLink: string, text: string, fallbackPhone = "") {
   const trimmed = phoneOrLink.trim();
+  const query = text ? `text=${encodeURIComponent(text)}` : "";
+
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const url = new URL(trimmed);
+      if (text && isWhatsAppMessageShortLink(url)) {
+        const digits = callingDigits(fallbackPhone);
+        if (digits.length >= 8) {
+          return `https://wa.me/${digits}?${query}`;
+        }
+        return trimmed;
+      }
       if (text) url.searchParams.set("text", text);
       return url.toString();
     } catch {
@@ -47,7 +61,6 @@ export function whatsAppHref(phoneOrLink: string, text: string) {
   }
 
   const digits = callingDigits(trimmed);
-  const query = `text=${encodeURIComponent(text)}`;
   if (digits.length < 8) return `https://wa.me/?${query}`;
   return `https://wa.me/${digits}?${query}`;
 }

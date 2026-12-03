@@ -16,7 +16,7 @@ export function Footer({
   const year = new Date().getFullYear();
   const phone = phoneHref(business.phone);
   const email = mailHref(business.email);
-  const whatsapp = whatsAppHref(business.whatsapp, "Hello Grand Sure Electricals");
+  const whatsapp = whatsAppHref(business.whatsapp, "Hello Grand Sure Electricals", business.phone);
   const socialLinks = business.social.filter((item) => item.href);
   const footerLink = cn(
     "underline decoration-white/40 underline-offset-4 hover:text-white hover:decoration-white",

@@ -35,6 +35,7 @@ export function Navbar({
   const [open, setOpen] = useState(false);
   const [activeHash, setActiveHash] = useState("");
   const onHome = pathname === "/";
+  const currentHash = onHome ? activeHash : "";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -44,10 +45,7 @@ export function Navbar({
   }, []);
 
   useEffect(() => {
-    if (!onHome) {
-      setActiveHash("");
-      return;
-    }
+    if (!onHome) return;
     const nodes = links
       .map((link) => sectionId(link.href))
       .filter((id): id is string => Boolean(id))
@@ -75,7 +73,7 @@ export function Navbar({
 
   function isCurrent(href: string) {
     const id = sectionId(href);
-    if (id) return onHome && activeHash === id;
+    if (id) return onHome && currentHash === id;
     return pathname === href;
   }
 

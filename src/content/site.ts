@@ -6,7 +6,6 @@ import type {
   ProcessStep,
   SectionCopy,
   Stat,
-  Testimonial,
 } from "@/types/content";
 
 export const statsSection: SectionCopy = {
@@ -171,41 +170,10 @@ export const gallery: GalleryItem[] = [
 
 export const testimonialsSection: SectionCopy = {
   id: "testimonials",
-  eyebrow: "Customers",
-  title: "What owners say after a year",
-  intro: "These are sample stories. They are not published customer reviews.",
+  eyebrow: "Google reviews",
+  title: "What customers say on Google",
+  intro: "Recent reviews from our Google Business Profile.",
 };
-
-export const testimonials: Testimonial[] = [
-  {
-    id: "asha",
-    quote:
-      "The survey showed a smaller system than the first phone quote. The bill still dropped, and we were not sold panels we did not need.",
-    name: "Asha Kulkarni",
-    detail: "3.7 kW home rooftop",
-  },
-  {
-    id: "imran",
-    quote:
-      "They labelled every isolator and left a one-page note of what to check if generation falls. That note has already been useful.",
-    name: "Imran Shaikh",
-    detail: "Workshop metal roof",
-  },
-  {
-    id: "neha",
-    quote:
-      "Hot water in the morning without the geyser, and a crew that came back to reseat a tube after a storm.",
-    name: "Neha Deshmukh",
-    detail: "200 L water heater",
-  },
-  {
-    id: "ravi",
-    quote:
-      "Battery backup covers the evening load we care about. They were honest about what it would not run.",
-    name: "Ravi Patel",
-    detail: "Hybrid system with storage",
-  },
-];
 
 export const faqSection: SectionCopy = {
   id: "faq",

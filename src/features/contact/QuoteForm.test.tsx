@@ -48,6 +48,8 @@ describe("QuoteForm", () => {
     await user.click(screen.getByRole("button", { name: "Request a quote" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("We will contact you");
-    expect(screen.getByRole("link", { name: "Continue on WhatsApp" })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Continue on WhatsApp" });
+    expect(link).toHaveAttribute("href", expect.stringContaining("text="));
+    expect(link.getAttribute("href")).toContain(encodeURIComponent("Please survey our terrace this week."));
   });
 });

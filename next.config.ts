@@ -37,6 +37,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["@react-pdf/renderer"],
+  // review-hub ships TypeScript sources (see packages/review-hub/README.md)
+  transpilePackages: ["review-hub"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
