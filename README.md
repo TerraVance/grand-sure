@@ -1,40 +1,129 @@
 # Grand Sure
 
-Phase 1 marketing site for Grand Sure solar supply and installation. Next.js App Router, TypeScript, deployed on Vercel.
+Phase 1 marketing site + Phase 2 ops console for Grand Sure solar supply and installation.
+Next.js App Router, TypeScript, Prisma, Supabase Postgres (or local Postgres), deployed on Vercel.
 
 ## Scripts
 
-- `npm run dev` — local site
+- `npm run dev` — local site + `/admin`
 - `npm run build` — production build
 - `npm test` — unit and component tests
 - `npm run lint` and `npm run typecheck`
+- `npm run db:migrate` — `prisma migrate dev`
+- `npm run db:deploy` — `prisma migrate deploy` (CI/production)
+- `npm run db:seed` — seed owner login + Main godown only (no demo items)
+- `npm run db:clear` — wipe items, customers, stock, jobs, invoices (keeps users)
+- `npm run db:studio` — Prisma Studio
+- `npm run build:widget` — rebuild `public/reviews-widget.js` (runs automatically before `dev` and `build`)
 
 ## Environment
 
 Copy `.env.example` to `.env.local`.
 
-- `NEXT_PUBLIC_SITE_URL` — canonical URL used for metadata, sitemap, and robots
-- `RESEND_API_KEY` and `QUOTE_TO_EMAIL` — quote notifications. Without them, development logs the request and still returns success. Production returns an error until both are set.
-- `QUOTE_FROM_EMAIL` — verified Resend sender
-- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — optional rate limit store. Without them, the quote route uses a short-lived in-memory limit, which is weak on serverless.
+### Phase 1
 
-Business address, phone, WhatsApp, email, hours, and the Google Maps link live in `src/content/business.ts`. They are placeholders until you replace them. Set `mapsEmbedUrl` to a Google Maps embed URL and `mapsLink` to the directions URL when you have them.
+- `NEXT_PUBLIC_SITE_URL` — canonical URL for metadata, sitemap, robots
+- `RESEND_API_KEY` and `QUOTE_TO_EMAIL` — quote notifications
+- `QUOTE_FROM_EMAIL` — verified Resend sender
+- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` — optional rate limit
+- Reviews (homepage, admin, widget) — see [Reviews](#reviews-google-and-more) below
+
+### Phase 2 (ops)
+
+- `DATABASE_URL` — Supabase **Transaction** pooler (`6543` + `?pgbouncer=true`)
+- `DIRECT_URL` — Supabase **Session** pooler (`5432`) for migrations
+- `AUTH_SECRET` — Auth.js secret (`openssl rand -base64 32`)
+- `AUTH_URL` — e.g. `http://localhost:3003` or `https://grandsureelectricals.in`
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — seed owner for `npm run db:seed`
+- `SELLER_PAN` / `SELLER_GSTIN` / `SELLER_BANK_*` — optional one-time seed into Admin **Settings** (runtime source of truth is the DB)
+
+See [`supabase/README.md`](supabase/README.md) and the Supabase Connect dialog for exact pooler strings.
+
+Marketing contact lives in `src/content/business.ts`. Tax-invoice seller identity is edited at `/admin/settings` (`OrgSettings`).
+
+## Reviews (Google and more)
+
+The homepage reviews section, the `/admin/reviews` page and an embeddable widget are all powered by
+[`packages/review-hub`](packages/review-hub/README.md), a self-contained backend package kept in this repo
+(its README covers the architecture, adding providers or locations, and reusing it in other projects).
+The browser only ever talks to our own API, never to Google.
+
+```
+Provider (Google Business Profile API, Google Places API, ...)
+    │  sync agent: lock → fetch → upsert → prune → record outcome
+    ▼
+Postgres (ExternalReview, ExternalReviewSyncState)
+    │
+    ▼
+GET /api/reviews?location=&limit=6&offset=0 ─► homepage section, <review-widget> on any site
+```
+
+**Endpoints**
+
+- `GET /api/reviews?location=&limit=6&offset=0` — public, read-only, served from the database
+  (`limit` 1–50, default 6; `location` defaults to the first configured one). Returns
+  `{ location, stats, reviews, page }`: pinned first, then newest; hidden reviews never appear; owner
+  replies are included. CDN-cacheable (`s-maxage=300`). If stored data is older than 1 hour a refresh is
+  scheduled after the response, so visitors never wait on the provider.
+- `GET|POST /api/reviews/sync[?location=]` — runs the sync now. Requires `Authorization: Bearer $CRON_SECRET`.
+  200 on success, 502 if a provider failed, 401/503 if unauthorised/unconfigured.
+
+**Sync behaviour**
+
+- Triggered by Vercel Cron (`vercel.json`, daily; Hobby plans only allow daily), lazily by `GET /api/reviews`
+  when the data is stale, and on demand from **Admin → Reviews → Sync now**.
+- One sync per location at a time (DB lock, auto-expires after 2 min). After any attempt there is no
+  auto-retry for 10 min, so a provider outage is not hit on every request.
+- Business Profile reads every page and, on a complete list, removes reviews deleted on Google. Places
+  returns at most 5 reviews, so it only adds/updates (reviews accumulate over syncs).
+- A failed sync keeps the stored reviews and records `lastError` (visible in the admin).
+- Hide / pin choices are ours and survive every sync. Owner replies come from the provider.
+- Only reviews with written text are stored; the provider's average and total count (which include
+  rating-only reviews) are stored separately.
+
+**Setup**
+
+1. Run `npm run db:deploy`. It creates `ExternalReview` / `ExternalReviewSyncState`; if you had already applied the
+   earlier `GoogleReview` migration, the new migration renames those tables and keeps your rows.
+2. Set a provider in `.env.local` / Vercel (see `.env.example`): `GOOGLE_PLACES_API_KEY` + `GOOGLE_PLACE_ID`, or the
+   four `GOOGLE_BUSINESS_*` vars (preferred: every review plus replies; needs Google's API approval). For several
+   locations or other providers use `REVIEWS_LOCATIONS` instead.
+3. Set `CRON_SECRET`.
+4. Populate once from **Admin → Reviews → Sync now**, or
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://<site>/api/reviews/sync`.
+   Self-hosting without Vercel Cron? Call that URL from any scheduler.
+
+With nothing configured or synced, the API returns an empty list and the homepage section stays hidden.
+
+**Use on another website**
+
+```html
+<script src="https://<this-site>/reviews-widget.js" async></script>
+<review-widget location="default" limit="6"></review-widget>
+```
+
+That site's address must be allowed: set `REVIEWS_ALLOWED_ORIGINS=https://their-site.com` (comma separated, or `*`).
+`public/reviews-widget.js` is generated by `npm run build:widget` and is not committed.
+
+## Admin ops (`/admin`)
+
+Sign in with the seeded owner. Console starts empty — add your real data:
+
+1. **Settings** (OWNER) — permanent company/tax + bank/terms for every PDF
+2. **Items** — catalog (name, HSN, GST %, sell price → invoice lines)
+3. **Customers** — buyers (and suppliers / website leads)
+4. **Stock in** — supplier arrivals → godown qty up
+5. **Jobs** — kit → issue material → stock out
+6. **Invoices** — create from job → issue → PDF → payments
+7. **Reviews** (OWNER) — sync status, hide / pin reviews, reply to Google reviews, widget embed code
+
+Default seed login (change in production): `owner@grandsure.local` / value of `ADMIN_PASSWORD`.
 
 ## Deploy
 
-Import the repository in Vercel. Set the environment variables above for Production and Preview. The contact form posts to `POST /api/quote`.
+1. Create Supabase project, `prisma` DB role, set `DATABASE_URL` + `DIRECT_URL` on Vercel.
+2. Set `AUTH_SECRET`, `AUTH_URL`, Phase 1 email vars.
+3. Release step: `npm run db:deploy` then `npm run db:seed` (once).
+4. Domain steps for `grandsureelectricals.in` unchanged from Phase 1.
 
-### Domain: grandsureelectricals.in
-
-1. Deploy the project on Vercel until the default `*.vercel.app` URL opens the site.
-2. In Vercel → Project → Settings → Domains, add `grandsureelectricals.in` and `www.grandsureelectricals.in`.
-3. At the domain registrar, point DNS as Vercel shows (usually an A record for `@` and a CNAME for `www`).
-4. Set Production env `NEXT_PUBLIC_SITE_URL=https://grandsureelectricals.in`, then redeploy.
-5. Confirm `https://grandsureelectricals.in` returns the site (not 403 or a registrar parking page).
-6. In [Google Search Console](https://search.google.com/search-console), add the domain, verify ownership, and submit `https://grandsureelectricals.in/sitemap.xml`.
-7. In Google Business Profile, add the website URL so Maps and search both link to the site.
-8. Add the Instagram profile URL in `src/content/business.ts` under `social` so local search can connect the brand profiles.
-
-Google will keep ranking Instagram and Maps until the live site is crawlable and indexed. Brand searches can take days to weeks after a correct deploy.
-
-Phase 2 (customer login, quotations, invoices, admin) is not built. Reserved route groups are `src/app/(portal)` and `src/app/(admin)`. `src/server/quotes.ts` is the place a database write attaches later.
+Website quotes still email via Resend; they also upsert **Customer** + **Lead** when the database is reachable (`src/server/quotes.ts`).

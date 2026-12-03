@@ -23,7 +23,7 @@ export function Contact({
   const reduced = usePrefersReducedMotion();
   const phone = phoneHref(business.phone);
   const email = mailHref(business.email);
-  const whatsapp = whatsAppHref(business.whatsapp, "Hello Grand Sure Electricals");
+  const whatsapp = whatsAppHref(business.whatsapp, "Hello Grand Sure Electricals", business.phone);
   const instagram = business.social.find((item) => item.id === "instagram" && item.href);
   const contactLink = cn("underline decoration-black/30 underline-offset-4 hover:decoration-black", focusRing);
 
@@ -43,7 +43,7 @@ export function Contact({
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: reduced ? 0 : 0.45 }}
           >
-            <QuoteForm products={products} whatsapp={business.whatsapp} />
+            <QuoteForm products={products} whatsapp={business.phone} />
           </motion.div>
         </div>
         <div className="grid content-start gap-4 lg:col-span-5">

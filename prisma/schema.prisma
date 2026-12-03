@@ -1,0 +1,408 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  OWNER
+  STAFF
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUST
+}
+
+enum ReceiptStatus {
+  DRAFT
+  CONFIRMED
+  VOID
+}
+
+enum JobStatus {
+  DRAFT
+  SURVEY
+  DESIGN
+  INSTALLATION
+  SUPPORT
+  CLOSED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK
+  OTHER
+}
+
+enum TaxMode {
+  CGST_SGST
+  IGST
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(STAFF)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  movements         StockMovement[]
+  purchaseReceipts  PurchaseReceipt[]
+  jobsCreated       Job[]             @relation("JobCreatedBy")
+  invoicesCreated   Invoice[]         @relation("InvoiceCreatedBy")
+  paymentsRecorded  Payment[]
+}
+
+model Sku {
+  id                   String   @id @default(cuid())
+  code                 String   @unique
+  name                 String
+  category             String
+  unit                 String   @default("pcs")
+  hsn                  String?
+  gstRate              Decimal  @default(18) @db.Decimal(5, 2)
+  reorderLevel         Decimal  @default(0) @db.Decimal(12, 3)
+  defaultPurchasePrice Decimal  @default(0) @db.Decimal(12, 2)
+  defaultSalePrice     Decimal  @default(0) @db.Decimal(12, 2)
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  balances             StockBalance[]
+  movements            StockMovement[]
+  purchaseLines        PurchaseReceiptLine[]
+  jobLines             JobLine[]
+  bomLines             BomTemplateLine[]
+  invoiceLines         InvoiceLine[]
+}
+
+model Godown {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  balances  StockBalance[]
+  movements StockMovement[]
+  receipts  PurchaseReceipt[]
+  jobs      Job[]
+}
+
+model StockBalance {
+  id        String   @id @default(cuid())
+  godownId  String
+  skuId     String
+  qty       Decimal  @default(0) @db.Decimal(12, 3)
+  updatedAt DateTime @updatedAt
+
+  godown Godown @relation(fields: [godownId], references: [id])
+  sku    Sku    @relation(fields: [skuId], references: [id])
+
+  @@unique([godownId, skuId])
+  @@index([skuId])
+}
+
+model StockMovement {
+  id          String       @id @default(cuid())
+  type        MovementType
+  qty         Decimal      @db.Decimal(12, 3)
+  skuId       String
+  godownId    String
+  refType     String?
+  refId       String?
+  note        String?
+  createdById String?
+  createdAt   DateTime     @default(now())
+
+  sku       Sku     @relation(fields: [skuId], references: [id])
+  godown    Godown  @relation(fields: [godownId], references: [id])
+  createdBy User?   @relation(fields: [createdById], references: [id])
+
+  @@index([skuId, createdAt])
+  @@index([godownId, createdAt])
+  @@index([refType, refId])
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  email     String?
+  gstin     String?
+  address   String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  receipts PurchaseReceipt[]
+}
+
+model PurchaseReceipt {
+  id           String         @id @default(cuid())
+  number       String         @unique
+  supplierId   String
+  godownId     String
+  billNo       String?
+  billDate     DateTime?
+  status       ReceiptStatus  @default(DRAFT)
+  notes        String?
+  createdById  String?
+  confirmedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  supplier  Supplier              @relation(fields: [supplierId], references: [id])
+  godown    Godown                @relation(fields: [godownId], references: [id])
+  createdBy User?                 @relation(fields: [createdById], references: [id])
+  lines     PurchaseReceiptLine[]
+}
+
+model PurchaseReceiptLine {
+  id        String  @id @default(cuid())
+  receiptId String
+  skuId     String
+  qty       Decimal @db.Decimal(12, 3)
+  unitCost  Decimal @default(0) @db.Decimal(12, 2)
+
+  receipt PurchaseReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  sku     Sku             @relation(fields: [skuId], references: [id])
+
+  @@index([receiptId])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  gstin     String?
+  address   String?
+  city      String?
+  source    String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs      Job[]
+  invoices  Invoice[]
+  leads     Lead[]
+
+  @@index([phone])
+  @@index([email])
+}
+
+model Lead {
+  id         String   @id @default(cuid())
+  customerId String?
+  name       String
+  phone      String
+  email      String?
+  city       String?
+  message    String?
+  productId  String?
+  monthlyBill Decimal? @db.Decimal(12, 2)
+  createdAt  DateTime @default(now())
+
+  customer Customer? @relation(fields: [customerId], references: [id])
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  number       String    @unique
+  customerId   String
+  godownId     String
+  siteAddress  String?
+  systemKw     Decimal?  @db.Decimal(8, 2)
+  status       JobStatus @default(DRAFT)
+  notes        String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  customer  Customer  @relation(fields: [customerId], references: [id])
+  godown    Godown    @relation(fields: [godownId], references: [id])
+  createdBy User?     @relation("JobCreatedBy", fields: [createdById], references: [id])
+  lines     JobLine[]
+  invoices  Invoice[]
+}
+
+model JobLine {
+  id         String  @id @default(cuid())
+  jobId      String
+  skuId      String
+  qtyPlanned Decimal @db.Decimal(12, 3)
+  qtyIssued  Decimal @default(0) @db.Decimal(12, 3)
+  unitPrice  Decimal @default(0) @db.Decimal(12, 2)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sku Sku @relation(fields: [skuId], references: [id])
+
+  @@index([jobId])
+}
+
+model BomTemplate {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  systemKw    Decimal? @db.Decimal(8, 2)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lines BomTemplateLine[]
+}
+
+model BomTemplateLine {
+  id         String  @id @default(cuid())
+  templateId String
+  skuId      String
+  qty        Decimal @db.Decimal(12, 3)
+
+  template BomTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  sku      Sku         @relation(fields: [skuId], references: [id])
+
+  @@index([templateId])
+}
+
+model Invoice {
+  id              String        @id @default(cuid())
+  number          String        @unique
+  customerId      String
+  jobId           String?
+  status          InvoiceStatus @default(DRAFT)
+  taxMode         TaxMode       @default(CGST_SGST)
+  placeOfSupply   String?
+  customerGstin   String?
+  notes           String?
+  subtotal        Decimal       @default(0) @db.Decimal(14, 2)
+  cgstAmount      Decimal       @default(0) @db.Decimal(14, 2)
+  sgstAmount      Decimal       @default(0) @db.Decimal(14, 2)
+  igstAmount      Decimal       @default(0) @db.Decimal(14, 2)
+  total           Decimal       @default(0) @db.Decimal(14, 2)
+  amountPaid      Decimal       @default(0) @db.Decimal(14, 2)
+  issuedAt        DateTime?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  customer  Customer      @relation(fields: [customerId], references: [id])
+  job       Job?          @relation(fields: [jobId], references: [id])
+  createdBy User?         @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  lines     InvoiceLine[]
+  payments  Payment[]
+}
+
+model InvoiceLine {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  skuId       String?
+  description String
+  hsn         String?
+  qty         Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @db.Decimal(12, 2)
+  gstRate     Decimal @default(18) @db.Decimal(5, 2)
+  lineTotal   Decimal @db.Decimal(14, 2)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  sku     Sku?    @relation(fields: [skuId], references: [id])
+
+  @@index([invoiceId])
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  invoiceId   String
+  amount      Decimal       @db.Decimal(14, 2)
+  method      PaymentMethod @default(UPI)
+  paidAt      DateTime      @default(now())
+  note        String?
+  recordedById String?
+  createdAt   DateTime      @default(now())
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  recordedBy User?   @relation(fields: [recordedById], references: [id])
+
+  @@index([invoiceId])
+}
+
+model InvoiceSequence {
+  id    String @id @default("default")
+  year  Int
+  last  Int    @default(0)
+}
+
+/** Singleton org profile for tax invoices (id = "default"). */
+model OrgSettings {
+  id                    String   @id @default("default")
+  legalName             String   @default("GRAND SURE ELECTRICALS")
+  pan                   String   @default("")
+  gstin                 String   @default("")
+  phone                 String   @default("")
+  email                 String   @default("")
+  address               String   @default("")
+  placeOfSupplyDefault  String   @default("Maharashtra")
+  defaultTaxMode        TaxMode  @default(CGST_SGST)
+  bankAccountName       String   @default("")
+  bankIfsc              String   @default("")
+  bankAccountNo         String   @default("")
+  bankName              String   @default("")
+  termsText             String   @default("")
+  updatedAt             DateTime @updatedAt
+  createdAt             DateTime @default(now())
+}
+
+/** One review mirrored from an external provider (Google, ...) by the review-hub sync worker. */
+model ExternalReview {
+  /// Which configured location (business/profile) this review belongs to.
+  locationId  String
+  /// The provider's stable review id, unique within a location.
+  id          String
+  provider    String
+  authorName  String
+  rating      Int
+  text        String
+  publishedAt DateTime?
+  /// The business owner's public reply, as reported by the provider.
+  replyText   String?
+  repliedAt   DateTime?
+  /// Local moderation: hidden reviews are kept but never served publicly.
+  isHidden    Boolean   @default(false)
+  /// Local moderation: pinned reviews are served first.
+  isPinned    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@id([locationId, id])
+  @@index([locationId, publishedAt])
+}
+
+/// Per-location sync bookkeeping for review-hub.
+model ExternalReviewSyncState {
+  locationId       String    @id
+  provider         String?
+  averageRating    Float?
+  totalReviewCount Int?
+  lastSyncedAt     DateTime?
+  lastAttemptAt    DateTime?
+  lastError        String?
+  /// Cooperative lock so only one sync runs at a time per location across serverless instances.
+  lockedUntil      DateTime?
+  updatedAt        DateTime  @updatedAt
+}

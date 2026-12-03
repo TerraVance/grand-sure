@@ -1,13 +1,21 @@
 /**
- * Phase 2 domain shapes. Names here should match the future Prisma models.
- * Nothing in Phase 1 reads or writes these records.
+ * Phase 2 domain shapes — kept in sync with Prisma models for docs/clients.
  */
+
+export type Role = "OWNER" | "STAFF";
+export type MovementType = "IN" | "OUT" | "ADJUST";
+export type ReceiptStatus = "DRAFT" | "CONFIRMED" | "VOID";
+export type JobStatus = "DRAFT" | "SURVEY" | "DESIGN" | "INSTALLATION" | "SUPPORT" | "CLOSED";
+export type InvoiceStatus = "DRAFT" | "ISSUED" | "PARTIAL" | "PAID" | "VOID";
+export type PaymentMethod = "CASH" | "UPI" | "BANK" | "OTHER";
+export type TaxMode = "CGST_SGST" | "IGST";
 
 export interface Customer {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   phone: string;
+  gstin?: string | null;
 }
 
 export interface QuotationLine {
@@ -27,10 +35,10 @@ export interface Quotation {
 
 export interface Invoice {
   id: string;
-  quotationId: string;
+  jobId?: string | null;
   customerId: string;
   number: string;
-  status: "draft" | "issued" | "paid" | "void";
+  status: InvoiceStatus;
   total: number;
   currency: "INR";
   issuedAt: string | null;
@@ -39,6 +47,5 @@ export interface Invoice {
 export interface Order {
   id: string;
   customerId: string;
-  quotationId: string;
-  status: "survey" | "design" | "installation" | "support";
+  status: JobStatus;
 }

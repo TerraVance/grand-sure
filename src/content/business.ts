@@ -12,8 +12,8 @@ export const business: BusinessInfo = {
     "Grand Sure Electricals in Chikhli supplies and installs solar panels, inverters, batteries, mounting structures, and solar water heaters for homes and businesses.",
   siteUrl,
   address: {
-    line1: "Khedekar Complex",
-    line2: "Jafrabad Chaufully",
+    line1: "Ward No 8, Jalna Road, Pundlik Nagar, Khedekar Nagar",
+    line2: "Khedekar Complex, Jafrabad Chaufully",
     city: "Chikhli",
     state: "Maharashtra",
     postalCode: "443201",
